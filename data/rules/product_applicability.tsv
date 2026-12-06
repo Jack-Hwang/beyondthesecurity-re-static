@@ -1,0 +1,23 @@
+standard_id	name	BF	CP	evidence_cp	evidence_db	evidence_doc
+AUTOSAR-CPP14	AUTOSAR C++14	O	O	polyspace.codingrulesoptions class		
+CERT-C	SEI CERT C	O	O	polyspace.codingrulesoptions class	CP sample DB Standard={9,11}	
+CERT-CPP	SEI CERT C++	O	O	polyspace.codingrulesoptions class		
+CODE-METRIC	Code Metric	O	-			CP ref lacks rule page
+CPP-CORE-GUIDELINES	C++ Core Guidelines	O	-			CP ref lacks rule page
+Custom	CUSTOM RULES	O	-			CP ref lacks rule page
+CWE	CWE	O	O	polyspace.codingrulesoptions class		
+DEFECT	Bug Finder Findings	O	-			CP ref lacks rule page
+VARIABLE	Variable	O	O	polyspace.codingrulesoptions class		
+GUIDELINE	Guidelines	O	O	polyspace.codingrulesoptions class		
+INTERNAL	Polyspace Internal Checkers	O	-			CP ref lacks rule page
+ISO-17961	ISO/IEC TS 17961	O	O	polyspace.codingrulesoptions class		
+JSF	JSF AV C++	O	O	polyspace.codingrulesoptions class		
+MISRA-AC-AGC	MISRA AC AGC	O	O	polyspace.codingrulesoptions class		
+MISRA-C	MISRA C:2004	O	O	polyspace.codingrulesoptions class		
+MISRA-C3	MISRA C:2012	O	O	polyspace.codingrulesoptions class	CP sample DB Standard={9,11}	
+MISRA-C-2023	MISRA C:2023	O	-			CP ref lacks rule page
+MISRA-C-2025	MISRA C:2025	O	-			CP ref lacks rule page
+MISRA-CPP	MISRA C++:2008	O	O	polyspace.codingrulesoptions class		
+MISRA-CPP-2023	MISRA C++:2023	O	-			CP ref lacks rule page
+RTE	Run-time Errors	O	O	polyspace.codingrulesoptions class		
+SPECIFICATION	Specification	O	O	polyspace.codingrulesoptions class		
