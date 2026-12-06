@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any, Iterator
 
 from re_common.errors import FrontendError
 
@@ -19,12 +20,12 @@ class ParsedFile:
     notes: list[str] = field(default_factory=list)
     src_bytes: bytes = b""
 
-    def text(self, node) -> str:
+    def text(self, node: Any) -> str:
         return self.src_bytes[node.start_byte:node.end_byte].decode(
             "utf-8", errors="replace")
 
 
-def _has_error(node) -> bool:
+def _has_error(node: Any) -> bool:
     if node.type == "ERROR" or node.is_missing:
         return True
     for child in node.children:
@@ -33,7 +34,7 @@ def _has_error(node) -> bool:
     return False
 
 
-def _count_preproc(node) -> int:
+def _count_preproc(node: Any) -> int:
     n = 0
     if node.type.startswith("preproc"):
         n += 1
@@ -81,7 +82,7 @@ def parse_all(paths: list[Path]) -> tuple[list[ParsedFile], list[str]]:
     return parsed, not_checked
 
 
-def walk(node):
+def walk(node: Any) -> Iterator[Any]:
     """깊이 우선 순회(결정적: children 순)."""
     yield node
     for child in node.children:

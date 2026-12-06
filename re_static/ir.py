@@ -47,7 +47,9 @@ class TypeRef:
 
 @dataclass
 class Expr:
-    kind: str                      # literal|int|char|float|var|call|bin|un|init_list
+    # kind: literal|char|string|var|null|call|bin|assign|un|deref|addr|
+    #       index|update|field|ternary|init_list|init|opaque
+    kind: str
     op: str | None = None
     children: list["Expr"] = field(default_factory=list)
     value: str | None = None
@@ -70,6 +72,7 @@ class FunctionDecl:
     name: str
     pos: Position
     return_type: TypeRef
+    file: str = ""                 # 정의된 소스 파일 경로 (M2 팩트 귀속용)
     params: list[Entity] = field(default_factory=list)
     locals_: list[Entity] = field(default_factory=list)
     body: list[Stmt] = field(default_factory=list)

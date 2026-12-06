@@ -1,0 +1,359 @@
+# SA-09 룰 카탈로그 (re-static 유일 진실 원본).
+#
+# 정직 커버리지 원칙:
+# - implemented: 실제 체커(등록 id) 또는 RDL 정의 파일과 1:1. detection.ref 필수.
+# - gap: 아직 구현되지 않은 룰. status.reason 필수, detection.ref 는 null.
+# - MISRA/CERT 항목은 원문 복사가 아닌 자체 요약 분류표다(제목은 판별용
+#   짧은 서술이며 표준 원문이 아니다). 따라서 전부 state=gap 이다.
+
+rules:
+  # ---- Compile 체커 (CC-001~010, SA-06 구현분) ----
+  - id: CC-001
+    prefix: CC
+    standard: null
+    title: "missing return statement"
+    severity: warning
+    category: compile
+    detection: {kind: pattern, ref: CC-001}
+    message: "non-void function lacks return"
+    status: {state: implemented}
+  - id: CC-002
+    prefix: CC
+    standard: null
+    title: "unreachable statement"
+    severity: warning
+    category: compile
+    detection: {kind: pattern, ref: CC-002}
+    message: "statement after terminator is unreachable"
+    status: {state: implemented}
+  - id: CC-003
+    prefix: CC
+    standard: null
+    title: "unused local variable"
+    severity: warning
+    category: compile
+    detection: {kind: pattern, ref: CC-003}
+    message: "local variable is never read"
+    status: {state: implemented}
+  - id: CC-004
+    prefix: CC
+    standard: null
+    title: "unused parameter"
+    severity: warning
+    category: compile
+    detection: {kind: pattern, ref: CC-004}
+    message: "function parameter is never used"
+    status: {state: implemented}
+  - id: CC-005
+    prefix: CC
+    standard: null
+    title: "empty body non-void"
+    severity: warning
+    category: compile
+    detection: {kind: pattern, ref: CC-005}
+    message: "non-void function has empty body"
+    status: {state: implemented}
+  - id: CC-006
+    prefix: CC
+    standard: null
+    title: "switch without default"
+    severity: warning
+    category: compile
+    detection: {kind: pattern, ref: CC-006}
+    message: "switch statement lacks default label"
+    status: {state: implemented}
+  - id: CC-007
+    prefix: CC
+    standard: null
+    title: "implicit bool conversion"
+    severity: warning
+    category: compile
+    detection: {kind: pattern, ref: CC-007}
+    message: "arithmetic result used as implicit condition"
+    status: {state: implemented}
+  - id: CC-008
+    prefix: CC
+    standard: null
+    title: "array without size"
+    severity: warning
+    category: compile
+    detection: {kind: pattern, ref: CC-008}
+    message: "array declared without size or initializer"
+    status: {state: implemented}
+  - id: CC-009
+    prefix: CC
+    standard: null
+    title: "declaration after statements"
+    severity: info
+    category: compile
+    detection: {kind: pattern, ref: CC-009}
+    message: "declaration appears after statements in block"
+    status: {state: implemented}
+  - id: CC-010
+    prefix: CC
+    standard: null
+    title: "goto usage"
+    severity: warning
+    category: compile
+    detection: {kind: pattern, ref: CC-010}
+    message: "goto statement used"
+    status: {state: implemented}
+
+  # ---- 흐름 룰 (RDL-001~005, rules_flow.py 등록 체커와 1:1) ----
+  # M2 구현(re_static/rules_flow.py)은 min_level="L2" 로 게이트된다.
+  # 검출 방식은 CST 패턴 순회이므로 kind=pattern, ref=체커 등록 id 다.
+  # (SA-07 re-Datalog 엔진으로 구현된 룰은 아직 없다 -- kind=rdl 예약.)
+  - id: RDL-001
+    prefix: RDL
+    standard: null
+    title: "null dereference without check"
+    severity: warning
+    category: flow
+    detection: {kind: pattern, ref: RDL-001}
+    status: {state: implemented}
+  - id: RDL-002
+    prefix: RDL
+    standard: null
+    title: "const branch unreachable"
+    severity: warning
+    category: flow
+    detection: {kind: pattern, ref: RDL-002}
+    status: {state: implemented}
+  - id: RDL-003
+    prefix: RDL
+    standard: null
+    title: "dead store (assigned but never used)"
+    severity: warning
+    category: flow
+    detection: {kind: pattern, ref: RDL-003}
+    status: {state: implemented}
+  - id: RDL-004
+    prefix: RDL
+    standard: null
+    title: "self assignment (x = x)"
+    severity: warning
+    category: flow
+    detection: {kind: pattern, ref: RDL-004}
+    status: {state: implemented}
+  - id: RDL-005
+    prefix: RDL
+    standard: null
+    title: "suspicious comparison (x == x, x != x)"
+    severity: warning
+    category: flow
+    detection: {kind: pattern, ref: RDL-005}
+    status: {state: implemented}
+
+  # ---- MISRA-C-2012 샘플 분류표 20룰 (gap -- semantic engine 미연결) ----
+  - id: MISRA-C-2012-1.3
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "no undefined or critical unspecified behaviour"
+    severity: mandatory
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-2.1
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "no unreachable code"
+    severity: required
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-2.2
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "no dead code"
+    severity: required
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-2.7
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "no unused function parameters"
+    severity: advisory
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-8.4
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "compatible declaration visible"
+    severity: required
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-8.9
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "object at smallest practical scope"
+    severity: advisory
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-10.1
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "operands of appropriate essential type"
+    severity: required
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-10.3
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "no assignment of narrower essential type"
+    severity: required
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-10.4
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "same essential type category for operands"
+    severity: required
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-11.3
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "no cast between different object pointers"
+    severity: required
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-11.4
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "no pointer-integer conversion"
+    severity: advisory
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-11.5
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "no unsafe void-pointer conversion"
+    severity: advisory
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-12.1
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "explicit operator precedence"
+    severity: advisory
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-13.1
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "no persistent side effects in initializer lists"
+    severity: required
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-13.5
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "no persistent side effects right of && and ||"
+    severity: required
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-14.4
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "controlling expression essentially Boolean"
+    severity: required
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-15.5
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "single point of exit"
+    severity: advisory
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-16.1
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "well-formed switch statements"
+    severity: required
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-16.4
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "every switch has a default label"
+    severity: required
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+  - id: MISRA-C-2012-17.7
+    prefix: MISRA
+    standard: MISRA-C-2012
+    title: "non-void return value used"
+    severity: required
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "MISRA semantic engine not wired"}
+
+  # ---- CERT-C 샘플 분류표 10룰 (gap -- semantic engine 미연결) ----
+  - id: CERT-ARR30-C
+    prefix: CERT
+    standard: CERT-C
+    title: "no out-of-bounds pointers or array subscripts"
+    severity: error
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "CERT semantic engine not wired"}
+  - id: CERT-DCL30-C
+    prefix: CERT
+    standard: CERT-C
+    title: "declare objects with appropriate storage durations"
+    severity: warning
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "CERT semantic engine not wired"}
+  - id: CERT-ENV33-C
+    prefix: CERT
+    standard: CERT-C
+    title: "do not call system()"
+    severity: warning
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "CERT semantic engine not wired"}
+  - id: CERT-ERR34-C
+    prefix: CERT
+    standard: CERT-C
+    title: "detect errors in string-to-number conversion"
+    severity: warning
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "CERT semantic engine not wired"}
+  - id: CERT-EXP33-C
+    prefix: CERT
+    standard: CERT-C
+    title: "do not read uninitialized memory"
+    severity: error
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "CERT semantic engine not wired"}
+  - id: CERT-INT33-C
+    prefix: CERT
+    standard: CERT-C
+    title: "guard division and remainder against zero"
+    severity: error
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "CERT semantic engine not wired"}
+  - id: CERT-MEM30-C
+    prefix: CERT
+    standard: CERT-C
+    title: "do not access freed memory"
+    severity: error
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "CERT semantic engine not wired"}
+  - id: CERT-MEM31-C
+    prefix: CERT
+    standard: CERT-C
+    title: "free allocated memory when no longer needed"
+    severity: warning
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "CERT semantic engine not wired"}
+  - id: CERT-MEM34-C
+    prefix: CERT
+    standard: CERT-C
+    title: "free only dynamically allocated memory"
+    severity: error
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "CERT semantic engine not wired"}
+  - id: CERT-STR31-C
+    prefix: CERT
+    standard: CERT-C
+    title: "string storage sufficient for data and terminator"
+    severity: error
+    detection: {kind: pattern, ref: null}
+    status: {state: gap, reason: "CERT semantic engine not wired"}

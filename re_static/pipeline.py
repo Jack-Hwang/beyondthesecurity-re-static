@@ -23,6 +23,7 @@ class PipelineResult:
     level: str = "L1"
     sarif_doc: dict[str, Any] = field(default_factory=dict)
     sarif_bytes: bytes = b""
+    prog: Any = None            # IR Program -- facts 적재(SA-05)에 사용
 
 
 def run_pipeline(cfg: Config) -> PipelineResult:
@@ -35,7 +36,8 @@ def run_pipeline(cfg: Config) -> PipelineResult:
     findings: list[sarif.Finding] = []
     if feats["compile_checkers"]:
         findings = run_all(parsed, cfg.analysis.rules.select,
-                           cfg.analysis.rules.deselect)
+                           cfg.analysis.rules.deselect,
+                           level=cfg.analysis.level)
     from re_static.checkers import get_registry
     rules = [{"id": c["rule_id"], "name": c["rule_id"],
               "shortDescription": {"text": c["title"]}}
@@ -45,7 +47,8 @@ def run_pipeline(cfg: Config) -> PipelineResult:
         frontend=frontend, analysis_level=cfg.analysis.level)
     return PipelineResult(
         findings=findings, not_checked=not_checked, frontend=frontend,
-        level=cfg.analysis.level, sarif_doc=doc, sarif_bytes=sarif.dump_sarif(doc))
+        level=cfg.analysis.level, sarif_doc=doc, sarif_bytes=sarif.dump_sarif(doc),
+        prog=prog)
 
 
 def write_outputs(cfg: Config, result: PipelineResult) -> None:
@@ -66,4 +69,11 @@ def write_outputs(cfg: Config, result: PipelineResult) -> None:
             "INSERT INTO finding VALUES (?,?,?,?,?,?)",
             (f.rule_id, f.file, f.start_line, f.start_column,
              f.severity, f.message))
+    # SA-05 팩트 저장소: IR -> 관계 테이블(흐름 분석 결과 포함).
+    if result.prog is not None:
+        from re_static.facts import write_facts
+        write_facts(store, result.prog)
+        ver = store.version()
+        if ver is None or ver < 2:
+            store.set_version(2)
     store.close()

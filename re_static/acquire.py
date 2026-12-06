@@ -10,6 +10,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from re_common.errors import ConfigError
 
@@ -83,7 +84,7 @@ def from_glob(cfg_sources: list[str], root: str | Path) -> list[SourceUnit]:
     return [seen[k] for k in sorted(seen)]
 
 
-def acquire(cfg) -> tuple[list[SourceUnit], list[str]]:
+def acquire(cfg: Any) -> tuple[list[SourceUnit], list[str]]:
     """컴파일 DB 우선, 없으면 glob. 반환: (units, cpp_gap 목록)."""
     if cfg.project.compile_db:
         units = read_compile_db(cfg.project.compile_db)

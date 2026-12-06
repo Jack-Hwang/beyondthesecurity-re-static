@@ -1,0 +1,30 @@
+# SA-10 메트릭 골든 기대값 -- golden/static/m3/*.c 3파일 수기 계산치.
+#
+# 정의(re_static/metrics.py 독스트링):
+#   cc     = 1 + 분기 지점 수(if·while·for·do·값 있는 case·&&·||·3항)
+#   loc    = 함수 정의 시작~끝 줄 수(포함)
+#   params = parameter_declaration 수(단일 void 는 0)
+#   calls  = 본문 call_expression 수(중첩 포함)
+#   callees = 서로 다른 callee 이름 수
+#   functions/globals = 파일 단위 함수 수·파일 스코프 변수 선언 수
+files:
+  metric_basic.c:
+    functions: 2
+    globals: 1
+    funcs:
+      add:    {loc: 5, params: 2, calls: 0, callees: 0, cc: 1}
+      reset:  {loc: 4, params: 0, calls: 0, callees: 0, cc: 1}
+  metric_branch.c:
+    functions: 3
+    globals: 0
+    funcs:
+      classify: {loc: 9,  params: 1, calls: 0, callees: 0, cc: 5}
+      loop_sum: {loc: 10, params: 1, calls: 0, callees: 0, cc: 2}
+      pick:     {loc: 17, params: 2, calls: 0, callees: 0, cc: 5}
+  metric_calls.c:
+    functions: 3
+    globals: 2
+    funcs:
+      helper:  {loc: 4, params: 1, calls: 0, callees: 0, cc: 1}
+      compute: {loc: 6, params: 2, calls: 1, callees: 1, cc: 1}
+      run:     {loc: 4, params: 0, calls: 2, callees: 2, cc: 1}

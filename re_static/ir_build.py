@@ -1,42 +1,51 @@
 """SA-04 IR 빌더: tree-sitter CST -> IR(Program/FunctionDecl/CFG).
 
 v0 범위(정직): 함수·파라미터·지역 변수·제어문 구조·호출·초기화 추출.
-구조체/공용체 멤버 접근·전처리 조건부(#if) 분기 병합은 gap -- 해당 노드는
-opaque expr 로 기록한다(판정 주장 없음).
+M2(SA-05/08)에서 팩트·흐름 분석에 필요한 식 구조를 추가했다:
+  - assignment_expression(=, += 등), subscript_expression, pointer_expression
+    (*역참조/&주소), update_expression(++/__), unary_expression, field_expression,
+    conditional_expression, initializer_list, null 노드
+  - 선언문의 선언 타입 철자(spelling)와 선언자 목록(init 유무 포함)
+  - for문 initializer/condition/update 필드 분리
+  - 함수 정의의 소스 파일 귀속(FunctionDecl.file)
+gap: 구조체 멤버 타입 해석, 전처리 조건부(#if) 병합, 캐스트 검증 -- 해당
+노드는 opaque expr 로 기록하거나(판정 주장 없음) 투과 처리한다(캐스트).
 """
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
+from typing import Any, Iterator, Optional
 
 from re_static import ir
 from re_static.frontend_ts import ParsedFile, walk
 
 
-def _pos(node) -> ir.Position:
+def _pos(node: Any) -> ir.Position:
     return ir.Position(line=node.start_point[0] + 1,
                        column=node.start_point[1])
+
+
+def _text(node: Any) -> str:
+    return str(node.text.decode("utf-8", "replace"))
 
 
 _DECL_TYPES = {"primitive_type", "sized_type_specifier", "type_identifier",
                "struct_specifier", "enum_specifier", "union_specifier"}
 
 
-def _expr_of(node) -> Optional[ir.Expr]:
+def _expr_of(node: Any) -> Optional[ir.Expr]:
     """CST 노드 -> Expr(kind). 미지원 노드는 kind='opaque'."""
     t = node.type
     if t == "number_literal":
-        return ir.Expr(kind="literal", value=node.text.decode("utf-8", "replace"),
-                       pos=_pos(node))
+        return ir.Expr(kind="literal", value=_text(node), pos=_pos(node))
     if t == "char_literal":
-        return ir.Expr(kind="char", value=node.text.decode("utf-8", "replace"),
-                       pos=_pos(node))
+        return ir.Expr(kind="char", value=_text(node), pos=_pos(node))
     if t == "string_literal":
-        return ir.Expr(kind="literal", value=node.text.decode("utf-8", "replace"),
-                       pos=_pos(node))
+        return ir.Expr(kind="string", value=_text(node), pos=_pos(node))
     if t == "identifier":
-        return ir.Expr(kind="var", name=node.text.decode("utf-8", "replace"),
-                       pos=_pos(node))
+        return ir.Expr(kind="var", name=_text(node), pos=_pos(node))
+    if t == "null":
+        return ir.Expr(kind="null", value="NULL", pos=_pos(node))
     if t == "call_expression":
         fn = node.child_by_field_name("function")
         args = node.child_by_field_name("arguments")
@@ -44,35 +53,119 @@ def _expr_of(node) -> Optional[ir.Expr]:
         if args is not None:
             kids = [_expr_of(a) for a in args.children
                     if a.type not in (",", "(", ")")]
-        name = fn.text.decode("utf-8", "replace") if fn is not None else "?"
+        name = _text(fn) if fn is not None else "?"
         return ir.Expr(kind="call", name=name,
                        children=[k for k in kids if k],
                        pos=_pos(node))
     if t == "binary_expression":
-        op_node = None
-        for ch in node.children:
-            if ch.type not in _DECL_TYPES and ch.type not in (
-                    "identifier", "number_literal", "char_literal",
-                    "string_literal", "call_expression", "field_expression",
-                    "parenthesized_expression", "update_expression",
-                    "pointer_expression", "cast_expression",
-                    "subscript_expression", "assignment_expression"):
-                if ch.type in ("|", "&", "^", "<<", ">>", "+", "-", "*", "/",
-                               "%", "==", "!=", "<", "<=", ">", ">=", "&&",
-                               "||"):
-                    op_node = ch
-                    break
-        op = op_node.text.decode("utf-8", "replace") if op_node else "?"
-        kids = [_expr_of(c) for c in node.children if c is not op_node]
+        op_node = node.child_by_field_name("operator")
+        left = node.child_by_field_name("left")
+        right = node.child_by_field_name("right")
+        op = _text(op_node) if op_node is not None else "?"
+        kids = [_expr_of(c) for c in (left, right) if c is not None]
         return ir.Expr(kind="bin", op=op, children=[k for k in kids if k],
                        pos=_pos(node))
+    if t == "assignment_expression":
+        op_node = node.child_by_field_name("operator")
+        left = node.child_by_field_name("left")
+        right = node.child_by_field_name("right")
+        op = _text(op_node) if op_node is not None else "="
+        kids = [_expr_of(c) for c in (left, right) if c is not None]
+        return ir.Expr(kind="assign", op=op,
+                       children=[k for k in kids if k], pos=_pos(node))
+    if t == "pointer_expression":
+        op_node = node.child_by_field_name("operator")
+        arg = node.child_by_field_name("argument")
+        op = _text(op_node) if op_node is not None else "*"
+        kind = {"*": "deref", "&": "addr"}.get(op, "un")
+        kids = [_expr_of(arg)] if arg is not None else []
+        return ir.Expr(kind=kind, op=op, children=[k for k in kids if k],
+                       pos=_pos(node))
+    if t == "subscript_expression":
+        base = node.child_by_field_name("argument")
+        idx = node.child_by_field_name("index")
+        kids = [_expr_of(c) for c in (base, idx) if c is not None]
+        return ir.Expr(kind="index", children=[k for k in kids if k],
+                       pos=_pos(node))
+    if t == "update_expression":
+        op_node = node.child_by_field_name("operator")
+        arg = node.child_by_field_name("argument")
+        op = _text(op_node) if op_node is not None else "?"
+        kids = [_expr_of(arg)] if arg is not None else []
+        return ir.Expr(kind="update", op=op, children=[k for k in kids if k],
+                       pos=_pos(node))
+    if t == "unary_expression":
+        op_node = node.child_by_field_name("operator")
+        arg = node.child_by_field_name("argument")
+        op = _text(op_node) if op_node is not None else "?"
+        kids = [_expr_of(arg)] if arg is not None else []
+        return ir.Expr(kind="un", op=op, children=[k for k in kids if k],
+                       pos=_pos(node))
+    if t == "field_expression":
+        arg = node.child_by_field_name("argument")
+        field = node.child_by_field_name("field")
+        kids = [_expr_of(arg)] if arg is not None else []
+        return ir.Expr(kind="field", name=_text(field) if field else "?",
+                       children=[k for k in kids if k], pos=_pos(node))
+    if t == "conditional_expression":
+        kids = [_expr_of(c) for c in node.children
+                if c.type not in ("?", ":")]
+        return ir.Expr(kind="ternary", children=[k for k in kids if k],
+                       pos=_pos(node))
+    if t == "initializer_list":
+        kids = [_expr_of(c) for c in node.children
+                if c.type not in ("{", "}", ",")]
+        return ir.Expr(kind="init_list", children=[k for k in kids if k],
+                       pos=_pos(node))
+    if t == "comma_expression":
+        kids = [_expr_of(c) for c in node.children if c.type != ","]
+        return ir.Expr(kind="comma", children=[k for k in kids if k],
+                       pos=_pos(node))
+    if t == "cast_expression":
+        # 캐스트는 검증 없이 투과(값 식만 통과) -- gap 표기: 캐스트 자체는
+        # 타입 주장을 하지 않는다.
+        val = node.child_by_field_name("value")
+        if val is not None:
+            return _expr_of(val)
+        return ir.Expr(kind="opaque", pos=_pos(node))
     if t == "parenthesized_expression":
         inner = [c for c in node.children if c.type not in ("(", ")")]
         return _expr_of(inner[0]) if inner else None
     return ir.Expr(kind="opaque", pos=_pos(node))
 
 
-def _stmt_of(node) -> Optional[ir.Stmt]:
+def _declarator_name(decl_node: Any) -> str:
+    """선언자(포인터/배열 래퍼 포함)에서 최초 identifier 이름."""
+    if decl_node is None:
+        return "?"
+    if decl_node.type == "identifier":
+        return _text(decl_node)
+    for sub in walk(decl_node):
+        if sub.type == "identifier":
+            return _text(sub)
+    return "?"
+
+
+def _decl_spelling(type_node: Any, declarator_node: Any) -> str:
+    """선언 타입 철자: 기본형 + 포인터 깊이 + 배열 크기 (결정적)."""
+    base = _text(type_node) if type_node is not None else "?"
+    n_ptr = 0
+    size = ""
+    if declarator_node is not None:
+        for sub in walk(declarator_node):
+            if sub.type == "pointer_declarator":
+                n_ptr += 1
+            elif sub.type == "array_declarator":
+                sz = sub.child_by_field_name("size")
+                size = f"[{_text(sz)}]" if sz is not None else "[]"
+    out = base
+    if n_ptr:
+        out += " " + "*" * n_ptr
+    out += size
+    return out
+
+
+def _stmt_of(node: Any) -> Optional[ir.Stmt]:
     t = node.type
     pos = _pos(node)
     if t in ("expression_statement",):
@@ -86,20 +179,27 @@ def _stmt_of(node) -> Optional[ir.Stmt]:
         return s
     if t in ("declaration", "field_declaration"):
         s = ir.Stmt(kind="decl", pos=pos)
+        type_node = node.child_by_field_name("type")
+        vars_: list[tuple[str, Optional[ir.Expr], ir.Position]] = []
         for ch in node.children:
             if ch.type == "init_declarator":
                 ident = ch.child_by_field_name("declarator")
                 val = ch.child_by_field_name("value")
-                if ident is not None and val is not None:
-                    name_node = ident
-                    for sub in walk(ident):
-                        if sub.type == "identifier":
-                            name_node = sub
-                            break
-                    s.exprs.append(ir.Expr(
-                        kind="init", name=name_node.text.decode(
-                            "utf-8", "replace"),
-                        children=[_expr_of(val)], pos=_pos(ch)))
+                spelling = _decl_spelling(type_node, ident)
+                name = _declarator_name(ident)
+                init_e = _expr_of(val) if val is not None else None
+                vars_.append((name, init_e, _pos(ch)))
+                if init_e is not None:
+                    s.exprs.append(ir.Expr(kind="init", name=name,
+                                           children=[init_e],
+                                           pos=_pos(ch)))
+            elif ch.type in ("identifier", "pointer_declarator",
+                             "array_declarator", "function_declarator"):
+                spelling = _decl_spelling(type_node, ch)
+                vars_.append((_declarator_name(ch), None, _pos(ch)))
+        s.extra["decl_type_map"] = {name: spelling
+                                    for name, _, _ in vars_}
+        s.extra["vars"] = vars_
         return s
     if t == "compound_statement":
         s = ir.Stmt(kind="compound", pos=pos)
@@ -130,25 +230,53 @@ def _stmt_of(node) -> Optional[ir.Stmt]:
             s.children.append(astmp if (astmp := astmt) else
                               ir.Stmt(kind="compound", pos=pos))
         return s
-    if t in ("while_statement", "do_statement", "for_statement"):
+    if t in ("while_statement", "do_statement"):
         s = ir.Stmt(kind={"while_statement": "while",
-                          "do_statement": "do",
-                          "for_statement": "for"}[t], pos=pos)
-        for ch in node.children:
-            if ch.type == "parenthesized_expression":
-                for sub in ch.children:
-                    if sub.type not in ("(", ")"):
-                        e = _expr_of(sub)
-                        if e:
-                            s.exprs.append(e)
-            elif ch.type == "update_expression":
-                e = _expr_of(ch)
+                          "do_statement": "do"}[t], pos=pos)
+        cond = node.child_by_field_name("condition")
+        if cond is not None:
+            e = _expr_of(cond)
+            if e:
+                s.exprs.append(e)
+        body = node.child_by_field_name("body")
+        if body is not None:
+            bs = _stmt_of(body)
+            s.children.append(bs if bs else ir.Stmt(kind="compound", pos=pos))
+        return s
+    if t == "for_statement":
+        s = ir.Stmt(kind="for", pos=pos)
+        exprs: list[ir.Expr] = []
+        init = node.child_by_field_name("initializer")
+        if init is not None:
+            if init.type == "declaration":
+                ds = _stmt_of(init)
+                if ds is not None:
+                    s.extra["init_decl"] = ds
+            elif init.type == "expression_statement":
+                for ch in init.children:
+                    if ch.type == ";":
+                        continue
+                    e = _expr_of(ch)
+                    if e:
+                        exprs.append(e)
+            else:
+                # 문법 버전에 따라 초기식이 assignment_expression 등
+                #裸 식 노드로 직접 오는 경우를 처리한다.
+                e = _expr_of(init)
                 if e:
-                    s.exprs.append(e)
-            elif ch.type == "declaration":
-                d = _stmt_of(ch)
-                if d:
-                    s.exprs.append(ir.Expr(kind="opaque", pos=_pos(ch)))
+                    exprs.append(e)
+        cond = node.child_by_field_name("condition")
+        if cond is not None:
+            e = _expr_of(cond)
+            if e:
+                s.extra["cond_index"] = len(exprs)
+                exprs.append(e)
+        update = node.child_by_field_name("update")
+        if update is not None:
+            e = _expr_of(update)
+            if e:
+                exprs.append(e)
+        s.exprs = exprs
         body = node.child_by_field_name("body")
         if body is not None:
             bs = _stmt_of(body)
@@ -170,13 +298,13 @@ def _stmt_of(node) -> Optional[ir.Stmt]:
         s = ir.Stmt(kind="goto", pos=pos)
         for ch in node.children:
             if ch.type == "statement_identifier":
-                s.label = ch.text.decode("utf-8", "replace")
+                s.label = _text(ch)
         return s
     if t == "labeled_statement":
         s = ir.Stmt(kind="label", pos=pos)
         for ch in node.children:
             if ch.type == "statement_identifier":
-                s.label = ch.text.decode("utf-8", "replace")
+                s.label = _text(ch)
                 break
         for ch in node.children:
             if ch.type != "statement_identifier" and ch.type != ":":
@@ -241,7 +369,8 @@ class _CfgBuilder:
         if stmt.kind == "label":
             bid = self.new_block(f"label_{stmt.label}")
             self.link(self.cur, bid)
-            self.labels[stmt.label] = bid
+            if stmt.label:
+                self.labels[stmt.label] = bid
             self.cur = bid
             for ch in stmt.children:
                 self.place(ch)
@@ -296,6 +425,9 @@ class _CfgBuilder:
             if self.cur is not None:
                 self.link(self.cur, head)
             self.cur = head
+            init_decl = stmt.extra.get("init_decl")
+            if init_decl is not None:
+                self.blocks[head].stmts.append(init_decl)
             self.blocks[head].stmts.append(stmt)
             self.loop_stack.append((head, exit_bid))
             body = self.new_block("body")
@@ -310,13 +442,17 @@ class _CfgBuilder:
             self.loop_stack.pop()
             return
         if stmt.kind == "do":
+            # 근사(gap 표기): do-while 을 선조건 루프 형태로 정규화한다.
+            # 본문 1회 무조건 실행 의미는 v0 CFG 에서 보존되지 않는다.
             head = self.new_block("head")
             exit_bid = self.new_block("exit")
             if self.cur is not None:
                 self.link(self.cur, head)
             self.cur = head
+            self.blocks[head].stmts.append(stmt)
             self.loop_stack.append((head, exit_bid))
             body = self.new_block("body")
+            self.link(head, body, "true")
             self.cur = body
             for ch in stmt.children:
                 self.place(ch)
@@ -369,6 +505,47 @@ def build_cfg(body: list[ir.Stmt], fn_name: str) -> ir.CFG:
     return cfg
 
 
+def _param_entity(sub: Any) -> ir.Entity:
+    ident = None
+    for s2 in walk(sub):
+        if s2.type == "identifier":
+            ident = s2
+            break
+    pname = _text(ident) if ident is not None else "?"
+    type_node = sub.child_by_field_name("type")
+    declr = sub.child_by_field_name("declarator")
+    spelling = _decl_spelling(type_node, declr)
+    return ir.Entity(kind="param", name=pname,
+                     pos=_pos(ident) if ident is not None else _pos(sub),
+                     type_ref=ir.TypeRef(spelling=spelling))
+
+
+def _globals_of(root: Any, file_path: str) -> list[ir.Entity]:
+    """translation_unit 최상위 변수 선언 (함수 원형 제외)."""
+    out: list[ir.Entity] = []
+    for node in root.children:
+        if node.type != "declaration":
+            continue
+        type_node = node.child_by_field_name("type")
+        for ch in node.children:
+            if ch.type in ("init_declarator", "identifier",
+                           "pointer_declarator", "array_declarator"):
+                declr = (ch.child_by_field_name("declarator")
+                         if ch.type == "init_declarator" else ch)
+                # 함수 원형(prototype)은 전역 변수가 아니다
+                if declr is not None and any(
+                        s.type == "function_declarator" for s in walk(declr)):
+                    continue
+                spelling = _decl_spelling(type_node, declr)
+                ent = ir.Entity(kind="global",
+                                name=_declarator_name(declr),
+                                pos=_pos(ch),
+                                type_ref=ir.TypeRef(spelling=spelling))
+                ent.extra["file"] = file_path
+                out.append(ent)
+    return out
+
+
 def build_program(parsed_files: list[ParsedFile]) -> ir.Program:
     prog = ir.Program()
     for pf in parsed_files:
@@ -377,6 +554,7 @@ def build_program(parsed_files: list[ParsedFile]) -> ir.Program:
                                  notes=list(pf.notes))
         prog.files.append(src_file)
         root = pf.tree.root_node
+        prog.globals.extend(_globals_of(root, str(pf.path)))
         for node in walk(root):
             if node.type != "function_definition":
                 continue
@@ -391,43 +569,36 @@ def build_program(parsed_files: list[ParsedFile]) -> ir.Program:
                         if fdecl is not None:
                             for s2 in walk(fdecl):
                                 if s2.type == "identifier":
-                                    name = s2.text.decode("utf-8", "replace")
+                                    name = _text(s2)
                                     break
                         params_node = sub.child_by_field_name("parameters")
                         break
             ret_type = ir.TypeRef(
-                spelling=ret.text.decode("utf-8", "replace")
-                if ret is not None else "int")
+                spelling=_text(ret) if ret is not None else "int")
             fn = ir.FunctionDecl(name=name, pos=_pos(node),
-                                 return_type=ret_type)
+                                 return_type=ret_type,
+                                 file=str(pf.path))
             if params_node is not None:
                 for sub in walk(params_node):
                     if sub.type == "parameter_declaration":
-                        ident = None
-                        for s2 in walk(sub):
-                            if s2.type == "identifier":
-                                ident = s2
-                                break
-                        if ident is not None and sub != node:
-                            pname = ident.text.decode("utf-8", "replace")
-                            # 함수명 자체 identifier 오염 방지
-                            if pname != name:
-                                fn.params.append(ir.Entity(
-                                    kind="param", name=pname,
-                                    pos=_pos(ident)))
+                        ent = _param_entity(sub)
+                        # 함수명 자체 identifier 오염 방지
+                        if ent.name != name and ent.name != "?":
+                            fn.params.append(ent)
             body_node = node.child_by_field_name("body")
             if body_node is not None:
                 bs = _stmt_of(body_node)
                 fn.body = bs.children if bs and bs.kind == "compound" else \
                     ([bs] if bs else [])
-                # 지역 변수 수집(선언문)
+                # 지역 변수 수집(선언문 -- 초기식 유무 무관)
                 for st in _iter_stmts(fn.body):
                     if st.kind == "decl":
-                        for e in st.exprs:
-                            if e.kind == "init" and e.name:
-                                fn.locals_.append(ir.Entity(
-                                    kind="var", name=e.name,
-                                    pos=st.pos or _pos(node)))
+                        for vname, _init, vpos in st.extra.get("vars", []):
+                            spelling = st.extra.get("decl_type_map", {}).get(
+                                vname, "?")
+                            fn.locals_.append(ir.Entity(
+                                kind="var", name=vname, pos=vpos,
+                                type_ref=ir.TypeRef(spelling=spelling)))
                 fn.cfg = build_cfg(fn.body, name)
             prog.functions.append(fn)
             # 호출 그래프
@@ -437,9 +608,14 @@ def build_program(parsed_files: list[ParsedFile]) -> ir.Program:
     return prog
 
 
-def _iter_stmts(stmts):
+def _iter_stmts(stmts: list[ir.Stmt]) -> Iterator[ir.Stmt]:
     for st in stmts:
         yield st
+        init_decl = st.extra.get("init_decl")
+        if init_decl is not None:
+            yield init_decl
+            for c in _iter_stmts(init_decl.children):
+                yield c
         for ch in _iter_stmts(st.children):
             yield ch
 
