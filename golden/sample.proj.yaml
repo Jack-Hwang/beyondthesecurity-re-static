@@ -1,0 +1,14 @@
+project:
+  name: sample-minimal
+  root: .
+  sources: ["golden/static/m1/*.c"]
+  target: {arch: x86_64, int_width: 32, char_signed: true}
+analysis:
+  level: L0
+  rules: {select: [], deselect: []}
+  max_memory_mb: 512
+  jobs: 1
+output:
+  sarif: golden/out.sarif.json
+  sqlite: golden/out.db
+  format_version: "2.1.0"

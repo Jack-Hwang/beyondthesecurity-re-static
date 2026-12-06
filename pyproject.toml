@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "re-static-workspace"
+version = "0.1.0"
+description = "re-static (clean-room self SAST) + re-test workspace — R3_63 pack implementation"
+requires-python = ">=3.11"
+dependencies = ["pyyaml>=6.0"]
+
+[project.optional-dependencies]
+parse = ["tree-sitter>=0.21", "tree-sitter-c>=0.21"]
+dev = ["pytest>=7", "mypy>=1.8"]
+
+[tool.setuptools.packages.find]
+include = ["re-common*", "re-static*", "re-test*"]
+
+[tool.mypy]
+strict = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[[tool.mypy.overrides]]
+module = "re_static.*"
+disallow_untyped_defs = false
+check_untyped_defs = true
