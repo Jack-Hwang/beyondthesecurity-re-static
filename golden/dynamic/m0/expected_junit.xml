@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites tests="10" failures="1" errors="1" skipped="3">
+  <testsuite name="m0_examples" tests="10" failures="1" errors="1" skipped="3">
+    <testcase name="verify_passes_and_lifecycle" classname="m0_examples" />
+    <testcase name="verify_records_and_continues" classname="m0_examples" />
+    <testcase name="assume_precondition_unmet" classname="m0_examples">
+      <skipped message="assumption unmet: optional backend unavailable">optional backend unavailable
+backend = 'none'</skipped>
+    </testcase>
+    <testcase name="assert_condition_fails" classname="m0_examples">
+      <failure message="2 + 2 must equal 5">2 + 2 must equal 5
+actual = 4</failure>
+    </testcase>
+    <testcase name="constraint_mismatch_is_recorded" classname="m0_examples" />
+    <testcase name="close_to_tolerances" classname="m0_examples" />
+    <testcase name="throws_and_has_length" classname="m0_examples" />
+    <testcase name="skipped_by_request" classname="m0_examples">
+      <skipped message="skipped: reserved for platform-specific matrix">skipped: reserved for platform-specific matrix</skipped>
+    </testcase>
+    <testcase name="fatal_stops_run" classname="m0_examples">
+      <error message="fatal: environment collapsed">environment collapsed
+errno = 7</error>
+    </testcase>
+    <testcase name="never_runs_after_fatal" classname="m0_examples">
+      <skipped message="blocked: run aborted by fatal verdict in 'fatal_stops_run'">blocked: run aborted by fatal verdict in 'fatal_stops_run'</skipped>
+    </testcase>
+  </testsuite>
+</testsuites>
